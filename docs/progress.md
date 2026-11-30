@@ -20,8 +20,9 @@ Rencana: `docs/superpowers/plans/2026-11-19-tamaflutter-v1.md` · Keputusan: `do
 | 1 | 14. Determinisme + benchmark (gerbang Fase 1) | ✅ Selesai, di-commit user | `d9cccd3` |
 | 2 | 15. Envelope simpanan + migrasi | ✅ Selesai, diverifikasi user | `80917c6` |
 | 2 | 16. `PetRepositoryImpl` (tulis atomik) | ✅ Selesai, diverifikasi user | `322d86e` |
-| 2 | 17. `PetViewState` + `PetEvent` | ✅ Selesai, menunggu verifikasi user | — |
-| 2 | 18–19. Bloc, lifecycle | Belum | — |
+| 2 | 17. `PetViewState` + `PetEvent` | ✅ Selesai, menunggu verifikasi user | `13aac34` |
+| 2 | 18. `PetBloc` | ✅ Selesai, menunggu verifikasi user | — |
+| 2 | 19. DI + lifecycle + wiring | Belum | — |
 | 3 | 20–25. UI statis, painter, debug clock | Belum | — |
 | 4 | 26–29. Animasi, evolusi, verifikasi HP | Belum | — |
 
@@ -175,3 +176,14 @@ Rencana: `docs/superpowers/plans/2026-11-19-tamaflutter-v1.md` · Keputusan: `do
 - Event tanpa `==` (sesuai rencana, bukan freezed): di test pakai `const` atau matcher `isA` / `any(that: ...)`.
 - Tanpa test sendiri (sesuai rencana); diuji lewat Task 18.
 - Verifikasi: `build_runner` OK, `flutter test` 146/146 lulus, `flutter analyze` bersih.
+
+## Task 18 — `PetBloc` (2026-11-30)
+
+- `presentation/bloc/pet_bloc.dart`: `PetBloc({required repository, required clock, tickInterval = 60 dtk})` dengan handler untuk ketujuh event; ticker `Stream<void>.periodic` disimpan di `_ticker` (bukan di state).
+- Urutan tiap handler: `simulate` → hitung hasil → `emit` sinkron → **baru** `await repository.save()`. Aksi ditolak hanya mengemit reaksi `accepted: false` dan tidak menyimpan (Review Focus 1).
+- Ticker dimulai di `PetStarted`/`PetResumed`, dibatalkan di `PetPaused` dan `close()`. `PetPaused` hanya menyimpan state apa adanya; catch-up offline terjadi saat resume.
+- `PetStarted`/`PetResumed` memakai `simulate(..., offline: true)` (K1); ticker memakai `offline: false`.
+- `PetReaction.seq` naik dari reaksi sebelumnya, jadi animasi terpicu ulang walau aksi dan hasilnya sama.
+- Test `pet_bloc_test.dart` (10): telur baru + save; simpanan 3 hari lalu (meter 10, `lastUpdated` = now); makan setelah simulasi 2 jam (kenyang 94); aksi ditolak tidak menyimpan; dua camilan beruntun (+30 senang); ticker 3 menit → 3 emit lalu diam setelah pause; `close` menyisakan 0 timer periodik; pause menyimpan; `pickUp` membersihkan liburan; `RevealSeen` membersihkan `pendingReveal`.
+- Catatan test: bloc dan timer dibuat di dalam zona `fakeAsync` supaya stream/timer ikut dikendalikan, dan jam test diturunkan dari `async.elapsed` agar ticker dan `simulate` sinkron (tanpa menambah paket `clock`).
+- Verifikasi: `flutter test` 156/156 lulus, `flutter analyze` bersih.
